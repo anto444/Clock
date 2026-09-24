@@ -1,0 +1,1049 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>World Wall</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0e141b;
+    --panel:#161e28;
+    --panel-2:#1b2530;
+    --line:#2a3644;
+    --line-soft:#212b37;
+    --ink:#dde5ee;
+    --ink-dim:#8593a3;
+    --ink-faint:#5c6875;
+    --readout:#e0a344;
+    --live:#5fd08a;
+    --dead:#c8635c;
+    --focus:#7fb2e5;
+    --radius:3px;
+    box-sizing:border-box;
+    padding-top:env(safe-area-inset-top,0px);
+    padding-bottom:env(safe-area-inset-bottom,0px);
+  }
+  *,*::before,*::after{box-sizing:inherit}
+  html{scroll-padding-top:env(safe-area-inset-top,0px)}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--ink);
+    font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+    font-size:15px;
+    line-height:1.45;
+    -webkit-font-smoothing:antialiased;
+  }
+  a{color:var(--focus)}
+  :focus-visible{outline:2px solid var(--focus); outline-offset:2px}
+
+  /* ---------- header ---------- */
+  header{
+    display:flex;
+    flex-wrap:wrap;
+    align-items:flex-end;
+    gap:10px 28px;
+    padding:22px 24px 18px;
+    border-bottom:1px solid var(--line);
+    background:linear-gradient(180deg,#121a23,#0e141b);
+    position:sticky;
+    top:env(safe-area-inset-top,0px);
+    z-index:20;
+  }
+  .brand{margin-right:auto}
+  .brand h1{
+    margin:0;
+    font-size:19px;
+    font-weight:600;
+    letter-spacing:.015em;
+  }
+  .brand p{
+    margin:2px 0 0;
+    font-size:12.5px;
+    color:var(--ink-faint);
+    max-width:62ch;
+  }
+  .myclock{
+    font-family:"IBM Plex Mono",ui-monospace,monospace;
+    font-variant-numeric:tabular-nums;
+    text-align:right;
+    line-height:1.15;
+  }
+  .myclock .t{font-size:30px;color:var(--readout);font-weight:500}
+  .myclock .d{font-size:12px;color:var(--ink-dim);margin-top:3px}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  button{
+    font:inherit;
+    font-size:13px;
+    color:var(--ink);
+    background:var(--panel-2);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:7px 12px;
+    cursor:pointer;
+  }
+  button:hover{background:#22303d;border-color:#3a4a5c}
+  button.primary{background:#243544;border-color:#3d5568;color:#e8f0f8}
+  button.ghost{background:transparent;border-color:var(--line-soft);color:var(--ink-dim)}
+  .count{font-size:12.5px;color:var(--ink-faint);font-family:"IBM Plex Mono",monospace}
+
+  /* ---------- grid ---------- */
+  .wall{
+    display:grid;
+    grid-template-columns:repeat(auto-fill,minmax(340px,1fr));
+    gap:16px;
+    padding:18px 24px 56px;
+    max-width:2200px;
+  }
+  .tile{
+    background:var(--panel);
+    border:1px solid var(--line-soft);
+    border-radius:var(--radius);
+    display:flex;
+    flex-direction:column;
+    min-width:0;
+  }
+  .tile.dead{opacity:.55}
+  .tile:fullscreen{border:none;border-radius:0;background:#000;height:100%}
+  .tile:fullscreen .frame{flex:1;padding-bottom:0;height:100%}
+  .tile:fullscreen .meta,.tile:fullscreen .edit{display:none}
+  .tile:fullscreen .fsclock{display:flex}
+
+  .frame{
+    position:relative;
+    width:100%;
+    padding-bottom:56.25%;
+    background:
+      repeating-linear-gradient(135deg,#131b24 0 12px,#151e28 12px 24px);
+    overflow:hidden;
+  }
+  .frame iframe{
+    position:absolute;
+    inset:0;
+    width:100%;
+    height:100%;
+    border:0;
+  }
+  .idle{
+    position:absolute;
+    inset:0;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    gap:10px;
+    text-align:center;
+    padding:16px;
+  }
+  .idle .city{font-size:17px;font-weight:600}
+  .idle .hint{font-size:12.5px;color:var(--ink-faint);max-width:34ch}
+
+  .fsclock{
+    display:none;
+    position:absolute;
+    left:16px;
+    top:calc(16px + env(safe-area-inset-top,0px));
+    z-index:5;
+    gap:12px;
+    align-items:baseline;
+    background:rgba(8,12,17,.72);
+    border:1px solid rgba(255,255,255,.1);
+    border-radius:var(--radius);
+    padding:8px 13px;
+    font-family:"IBM Plex Mono",monospace;
+    font-variant-numeric:tabular-nums;
+    backdrop-filter:blur(6px);
+  }
+  .fsclock b{font-weight:500;font-size:15px;color:#fff;font-family:"IBM Plex Sans",sans-serif}
+  .fsclock .t{font-size:15px;color:var(--readout)}
+  .fsclock .d{font-size:12px;color:#9aa8b6}
+
+  .meta{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    padding:9px 11px;
+    border-top:1px solid var(--line-soft);
+    min-width:0;
+  }
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--ink-faint);flex:none}
+  .dot.ok{background:var(--live)}
+  .dot.no{background:var(--dead)}
+  .name{min-width:0;flex:1;overflow:hidden}
+  .name .c{display:block;font-size:14.5px;font-weight:600;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .name .s{display:block;font-size:11.5px;color:var(--ink-faint);line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .clock{
+    font-family:"IBM Plex Mono",monospace;
+    font-variant-numeric:tabular-nums;
+    text-align:right;
+    flex:none;
+    white-space:nowrap;
+  }
+  .clock .t{display:block;font-size:16px;line-height:1.25;color:var(--readout)}
+  .clock .d{display:block;font-size:10.5px;line-height:1.3;color:var(--ink-faint)}
+  .acts{display:flex;gap:5px;flex:none}
+  .acts button{padding:5px 8px;font-size:12px}
+
+  .edit{
+    display:none;
+    flex-direction:column;
+    gap:9px;
+    padding:11px;
+    border-top:1px solid var(--line-soft);
+    background:var(--panel-2);
+  }
+  .edit.open{display:flex}
+  .row{display:flex;gap:7px;flex-wrap:wrap}
+  input[type=text]{
+    flex:1;
+    min-width:170px;
+    font:inherit;
+    font-size:13px;
+    color:var(--ink);
+    background:#111921;
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:7px 10px;
+  }
+  input[type=text]::placeholder{color:var(--ink-faint)}
+  .note{font-size:12px;color:var(--ink-faint);line-height:1.5}
+  .alts{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .alts span{font-size:12px;color:var(--ink-faint)}
+  .verified{font-size:11.5px;color:var(--ink-faint);font-family:"IBM Plex Mono",monospace}
+
+  .alert{
+    display:none;
+    margin:0;
+    padding:14px 24px;
+    background:#3a2318;
+    border-bottom:1px solid #5c3a26;
+    color:#f0d4bd;
+    font-size:13.5px;
+    line-height:1.55;
+  }
+  .alert.show{display:block}
+  .alert code{
+    font-family:"IBM Plex Mono",monospace;
+    background:rgba(0,0,0,.3);
+    padding:1px 5px;
+    border-radius:2px;
+  }
+  .alert b{color:#fff;font-weight:600}
+
+  footer{
+    padding:0 24px 40px;
+    color:var(--ink-faint);
+    font-size:12.5px;
+    max-width:78ch;
+  }
+  footer p{margin:0 0 8px}
+
+  /* ---------- tabs ---------- */
+  :root{--green:#5fd08a;--green-bg:#17301f;--amber:#e0a344;--amber-bg:#33260f}
+  .tabs{flex-basis:100%;display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+  .tabs button{font-size:13px;padding:7px 14px;background:transparent;border-color:var(--line);color:var(--ink-dim)}
+  .tabs button .n{font-family:"IBM Plex Mono",monospace;font-size:11.5px;margin-left:6px;opacity:.8}
+  .tabs button[aria-selected="true"]{background:var(--panel-2);border-color:#3d5568;color:var(--ink)}
+  .tabs button.t-green[aria-selected="true"]{background:var(--green-bg);border-color:var(--green);color:var(--green)}
+  .tabs button.t-amber[aria-selected="true"]{background:var(--amber-bg);border-color:var(--amber);color:var(--amber)}
+  .tabs button.t-green{color:#8fcfa5}
+  .tabs button.t-amber{color:#d8b67c}
+
+  .country{
+    grid-column:1/-1;
+    display:flex;align-items:baseline;gap:12px;
+    margin:14px 0 -4px;padding-bottom:6px;
+    border-bottom:1px solid var(--line);
+  }
+  .country:first-child{margin-top:0}
+  .country h2{margin:0;font-size:16px;font-weight:600;letter-spacing:.01em}
+  .country .n{font-family:"IBM Plex Mono",monospace;font-size:12px;color:var(--ink-faint)}
+  body[data-tab="green"] .country{border-bottom-color:#2c5a3b}
+  body[data-tab="green"] .country h2{color:var(--green)}
+  body[data-tab="amber"] .country{border-bottom-color:#5c4620}
+  body[data-tab="amber"] .country h2{color:var(--amber)}
+  .tile.empty .frame{background:repeating-linear-gradient(135deg,#11171e 0 12px,#131a22 12px 24px)}
+
+  @media (max-width:560px){
+    header{padding:16px}
+    .wall{padding:14px 16px 40px;grid-template-columns:1fr}
+    .myclock .t{font-size:24px}
+    footer{padding:0 16px 32px}
+  }
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <h1>World Wall</h1>
+    <p>Live city cams. If a feed dies, paste a replacement into the tile. It saves in this browser.</p>
+  </div>
+  <div class="bar">
+    <button class="primary" id="loadAll">Load all feeds</button>
+    <button class="ghost" id="stopAll">Stop all</button>
+    <button class="ghost" id="reset">Reset to defaults</button>
+    <span class="count" id="count"></span>
+  </div>
+  <div class="myclock">
+    <div class="t" id="myTime">--:--:--</div>
+    <div class="d" id="myDate">—</div>
+  </div>
+  <nav class="tabs" role="tablist" aria-label="Views">
+    <button role="tab" data-tab="wall" class="t-wall">World Wall<span class="n" id="n-wall"></span></button>
+    <button role="tab" data-tab="green" class="t-green">Betalaunch Green<span class="n" id="n-green"></span></button>
+    <button role="tab" data-tab="amber" class="t-amber">Betalaunch Amber<span class="n" id="n-amber"></span></button>
+  </nav>
+</header>
+
+<div class="alert" id="alert"></div>
+
+<main class="wall" id="wall"></main>
+
+<footer>
+  <p>Open this page through a local server, not by double-clicking it. Double-click <code>world-wall.bat</code> in this folder, which starts the server and opens the page. To do it by hand, run <code>py -m http.server 8000 --bind 127.0.0.1</code> in this folder, then visit <code>http://localhost:8000/world-wall.html</code>. YouTube refuses embeds on a <code>file://</code> page.</p>
+  <p>Every default feed was confirmed playing through the embed player on 24 Sep 2026. Live cams move, so if one goes dark, open the tile's Edit panel, try an alternate, or paste a new YouTube link.</p>
+</footer>
+
+<script>
+/* ---------------------------------------------------------------
+   DEFAULT TILES
+   'ytId'     — YouTube video id            (type: video)
+   'listId'   — YouTube playlist id         (type: playlist)
+   null both  — empty slot, search link only
+   'alts'     — one-click alternates found during research
+--------------------------------------------------------------- */
+/* Every id below was played through the YouTube embed player on http://localhost:8000
+   on 2026-09-24 and reported as live. Ids that refused embedding (error 150) were dropped. */
+const DEFAULTS = [
+  {
+    id:"tokyo", city:"Tokyo", source:"FNN — Shibuya Scramble Crossing",
+    tz:"Asia/Tokyo", ytId:"dfVK7ld38Ys", verified:"2026-09-24",
+    search:"shibuya crossing live cam",
+    note:"Broadcaster-operated. Most likely of the twenty to stay up."
+  },
+  {
+    id:"la", city:"Los Angeles", source:"Venice Beach — Venice V Hotel",
+    tz:"America/Los_Angeles", ytId:"EO_1LWqsCNE", verified:"2026-09-24",
+    search:"venice beach live cam",
+    alts:[
+      {label:"North boardwalk", ytId:"98jOtUeM3m8"}
+    ],
+    note:"The previous Venice V stream (3LXQWU67Ufk) was deleted. This camera has moved address before."
+  },
+  {
+    id:"newyork", city:"New York", source:"EarthCam — Times Square North 4K",
+    tz:"America/New_York", ytId:"JQ_jwk_7OVE", verified:"2026-09-24",
+    search:"times square live cam earthcam",
+    alts:[
+      {label:"FOX 5 NYC 24/7", ytId:"VGnFLdQW39A"},
+      {label:"World Trade Center", ytId:"5C9oM7C2Q9k"}
+    ],
+    note:"The old Times Square id was removed by YouTube. EarthCam runs about twenty cameras here, so replacements are easy to find."
+  },
+  {
+    id:"capetown", city:"Cape Town", source:"Table Mountain & Bloubergstrand",
+    tz:"Africa/Johannesburg", ytId:"vOLCjL4kv-w", verified:"2026-09-24",
+    search:"cape town table mountain live cam",
+    alts:[
+      {label:"Table Mountain", ytId:"jOqASqt3vVI"}
+    ],
+    note:"Cape Town cams drop during loadshedding and come back on a new address. Expect to repaste this one."
+  },
+  {
+    id:"kruger", city:"Kruger", source:"Greater Kruger — live playlist",
+    tz:"Africa/Johannesburg", listId:"PL2NOmND0rLTvBJ5J3O2HIrJmM4Z7tnCiC", verified:"2026-09-24",
+    search:"greater kruger live waterhole cam",
+    note:"A playlist, not a single stream — it survives restarts as long as the publisher keeps it current. Covers Rosie's Pan, Simbavati Waterside, Kruger Shalati, Nkorho and Naledi."
+  },
+  {
+    id:"moscow", city:"Moscow", source:"Novokosino TV — eastern Moscow",
+    tz:"Europe/Moscow", ytId:"mFOFyCzV8wM", verified:"2026-09-24",
+    search:"moscow live cam",
+    alts:[
+      {label:"Rooftop (music over it)", ytId:"bVGECJpQ_0Y"}
+    ],
+    note:"A residential district camera, not the centre. The old Red Square id now plays a recording, not a live feed, and no live Red Square stream allows embedding."
+  },
+  {
+    id:"paris", city:"Paris", source:"PARIS TV — Sacré-Cœur, Montmartre",
+    tz:"Europe/Paris", ytId:"-xzg3wujOVM", verified:"2026-09-24",
+    search:"paris live cam",
+    alts:[
+      {label:"Walking tour (moving)", ytId:"5dsrqrzTPEo"}
+    ],
+    note:"The 24/7 Eiffel Tower cams block playback on other sites, so they can't go on the wall."
+  },
+  {
+    id:"stockholm", city:"Stockholm", source:"MEDview — DN-Skrapan rooftop",
+    tz:"Europe/Stockholm", ytId:"agY6ZaM1G_o", verified:"2026-09-24",
+    search:"stockholm live cam",
+    note:"The Dagens Nyheter tower view. Stockholm 'city walk' streams are mostly pre-recorded loops."
+  },
+  {
+    id:"cyprus", city:"Cyprus", source:"Elysium Resort & Spa — Paphos",
+    tz:"Asia/Nicosia", ytId:"kOzNBWZlfHk", verified:"2026-09-24",
+    search:"cyprus live cam",
+    note:"The only Cyprus camera on YouTube that allows embedding. Limassol, Nissi Beach and the rest sit on aggregator sites."
+  },
+  {
+    id:"krasnoyarsk", city:"Krasnoyarsk", source:"No Krasnoyarsk cam on YouTube",
+    tz:"Asia/Krasnoyarsk", ytId:null, verified:null,
+    search:"красноярск веб камера онлайн",
+    alts:[
+      {label:"Omsk — Lyubinsky avenue", ytId:"sUrF-CEn3ag"},
+      {label:"Omsk — multi-camera", ytId:"bu6XkQUmdJ8"}
+    ],
+    note:"Krasnoyarsk cams only exist on Russian aggregator sites, which can't be embedded here. The nearest live YouTube cams are in Omsk, 1,400 km west and one hour behind. The clock stays on Krasnoyarsk time."
+  },
+  {
+    id:"hollywood", city:"Hollywood", source:"LA Times Studios — Hollywood 24/7",
+    tz:"America/Los_Angeles", ytId:"YHWJd_DNgKY", verified:"2026-09-24",
+    search:"hollywood los angeles live cam",
+    note:"Searches for 'Hollywood live cam' mostly return Hollywood Beach in Florida. This one is Hollywood, Los Angeles."
+  },
+  {
+    id:"brisbane", city:"Brisbane", source:"Brisbane Live — Bowen Hills, facing south-west",
+    tz:"Australia/Brisbane", ytId:"o1LRcS28T2M", verified:"2026-09-24",
+    search:"brisbane live cam",
+    note:"A 24/7 weather cam looking toward the city. Brisbane has no daylight saving, so it sits at UTC+10 all year."
+  },
+  {
+    id:"hamburg", city:"Hamburg", source:"Hamburg Hafen Live 24 — Landungsbrücken",
+    tz:"Europe/Berlin", ytId:"5Gc4DXp8GJc", verified:"2026-09-24",
+    search:"hamburg hafen live",
+    alts:[
+      {label:"Cruise Center Altona", ytId:"GF1DYvxDq44"},
+      {label:"Elbe shipspotting", ytId:"vukolcrIkzc"}
+    ],
+    note:"Harbour cams. Hamburg has several on YouTube, so this tile is easy to repair."
+  },
+  {
+    id:"bremen", city:"Bremen", source:"Visit Bremen — Marktplatz & Rathaus",
+    tz:"Europe/Berlin", ytId:"SsyiWrkUjy4", verified:"2026-09-24",
+    search:"bremen webcam",
+    alts:[
+      {label:"Weser river view", ytId:"H1Uk1LMkbQA"}
+    ],
+    note:"Run by the city's tourism office, so it should stay put. Shows the Roland statue and the Liebfrauenkirche."
+  },
+  {
+    id:"london", city:"London", source:"EarthCam — Abbey Road crossing",
+    tz:"Europe/London", ytId:"zMCea32gpmg", verified:"2026-09-24",
+    search:"london live cam",
+    alts:[
+      {label:"London Bridge & Thames", ytId:"AoWlXqIXNZ8"},
+      {label:"Notting Hill Gate", ytId:"qbYMDhX6LpY"}
+    ],
+    note:"The Beatles' zebra crossing. EarthCam has kept this one running for years."
+  },
+  {
+    id:"dubai", city:"Dubai", source:"Dubai Islands — construction site cam",
+    tz:"Asia/Dubai", ytId:"W7Lrpt3CfnI", verified:"2026-09-24",
+    search:"dubai live cam",
+    alts:[
+      {label:"Abu Dhabi — Al Raha Beach site", ytId:"YYggHVF5xu0"},
+      {label:"Abu Dhabi — Masdar City site", ytId:"CXpxjPSA2x4"}
+    ],
+    note:"The only real-time Dubai camera on YouTube that allows embedding. The 'Dubai Live 24/7' skyline streams are recorded walks replayed round the clock, which is why they showed night at midday. The Abu Dhabi alternates are also real-time, 130 km away in the same time zone."
+  },
+  {
+    id:"beijing", city:"Beijing", source:"No Beijing cam on YouTube",
+    tz:"Asia/Shanghai", ytId:null, verified:null,
+    search:"beijing live cam",
+    alts:[
+      {label:"Shanghai — Oriental Pearl & Bund", ytId:"Z-g8M1QGKbg"}
+    ],
+    note:"YouTube is blocked in mainland China, so no Beijing cams publish there. The Shanghai alternate is a real live skyline view, in the same time zone."
+  },
+  {
+    id:"bogota", city:"Bogotá", source:"No Bogotá cam on YouTube",
+    tz:"America/Bogota", ytId:null, verified:null,
+    search:"bogotá cámara en vivo",
+    alts:[
+      {label:"Medellín — valley panorama", ytId:"IIXNGS5itlM"},
+      {label:"CityTv Bogotá (TV channel)", ytId:"Q1CEBkYUkeM"}
+    ],
+    note:"No public Bogotá city cam streams on YouTube. Medellín is a real live panorama, 240 km away in the same time zone. CityTv is Bogotá's local TV channel, not a camera."
+  },
+  {
+    id:"mexicocity", city:"Mexico City", source:"Webcams de México — Torre Latinoamericana",
+    tz:"America/Mexico_City", ytId:"bYFXWqv-wsk", verified:"2026-09-24",
+    search:"ciudad de mexico en vivo camara",
+    alts:[
+      {label:"Zócalo", ytId:"oOsoFwMPbOg"},
+      {label:"Ángel de la Independencia", ytId:"ZH3jB650mcI"}
+    ],
+    note:"Webcams de México runs a dozen city cams, so replacements are easy to find."
+  },
+  {
+    id:"rio", city:"Rio de Janeiro", source:"Homes in Rio — Copacabana, Posto 6",
+    tz:"America/Sao_Paulo", ytId:"Hr7c0XuEgm0", verified:"2026-09-24",
+    search:"rio de janeiro live cam copacabana",
+    alts:[
+      {label:"Copacabana, Posto 3", ytId:"k2QzfrPLQSg"},
+      {label:"Copacabana panorama", ytId:"axELjHiqIic"}
+    ],
+    note:"Brazil has no daylight saving, so Rio sits at UTC−3 all year."
+  }
+];
+
+/* ---------------------------------------------------------------
+   BETALAUNCH TABS — top 5 cities per country, from
+   "Betalaunch top 5 cities per country.txt". Countries A–Z, cities in the
+   file's rank order. Row: [city, time zone, video id or null, label, alternates, note].
+   Every id was played through the embed player on localhost on 2026-09-24.
+   Replays, walking tours, dated one-day streams and cams from other cities were left out.
+--------------------------------------------------------------- */
+const BETA = {"green":[["Australia",[["Sydney","Australia/Sydney","kMlDawzYOEI","Harbour Bridge & Opera House",[["WebcamSydney harbour","5uZa3-RMFos"]],""],
+  ["Melbourne","Australia/Melbourne","gEbrHdFRgpQ","Cityscape Live — CBD intersection",[["Platinum Apartments view","l_8DrACHpwY"],
+  ["West Gate Bridge","0-xvuP6Caio"]],""],
+  ["Brisbane","Australia/Brisbane","o1LRcS28T2M","Bowen Hills, facing the city",[],""],
+  ["Perth","Australia/Perth",null,"",[],""],
+  ["Adelaide","Australia/Adelaide",null,"",[],""]]],
+  ["Canada",[["Toronto","America/Toronto","HongS1sx4pY","TorontoLive4k — Gardiner Expressway railcam",[["Lake Ontario, windsurf club","4538WN8qSoc"]],""],
+  ["Montreal","America/Toronto","Vvq37CnY0iY","Trudeau Airport — runway 24L",[["Runway 24R","hzeSvUrs7Ug"]],"Airport view, not the city centre."],
+  ["Vancouver","America/Vancouver","rxyNjFKwzJA","Canada Place & cruise terminal",[["Cambie Bridge & False Creek","aByyCUuaI0Q"],
+  ["English Bay","D2cbO73EvY8"]],""],
+  ["Calgary","America/Edmonton","MwcqP3ta6RI","DELTATECH — downtown skyline",[["Central Memorial Park","xsRDTfuksyI"]],""],
+  ["Ottawa","America/Toronto","lLYosWv_AwQ","DestC — Ottawa skyline",[["Skyview Ottawa","ygedW8Q-pOc"]],""]]],
+  ["Chile",[["Santiago","America/Santiago","dWuaeZ-ggcU","Ledrium — Tobalaba & Providencia",[["Los Leones","vXKn4qUQFMA"],
+  ["SantiagoCam","bgmR3W4eXic"]],""],
+  ["Valparaíso","America/Santiago","5jPpMkg5daM","Valparaíso bay",[["Cerro Barón","INirmzQY8eg"]],""],
+  ["Viña del Mar","America/Santiago","FYvuAl83yys","Epicentro — Viña del Mar",[],""],
+  ["Concepción","America/Santiago","RhdmP5017VM","ConceCam — city centre",[],""],
+  ["Antofagasta","America/Santiago",null,"",[],""]]],
+  ["Hungary",[["Budapest","Europe/Budapest",null,"",[["Budapest Zoo — elephants","i3kmj2b8zkA"]],"Only zoo cams stream from Budapest on YouTube."],
+  ["Debrecen","Europe/Budapest",null,"",[],""],
+  ["Szeged","Europe/Budapest",null,"",[["Szeged Zoo — giraffes","rXxmT3a2gEU"]],"Only zoo cams stream from Szeged on YouTube."],
+  ["Pécs","Europe/Budapest",null,"",[],""],
+  ["Győr","Europe/Budapest",null,"",[],""]]],
+  ["Romania",[["Bucharest","Europe/Bucharest","4OSkSJbZCzw","Meteo România — Bucharest skyline",[["Calea Victoriei","5wTQZFPUq38"]],""],
+  ["Cluj-Napoca","Europe/Bucharest","BFVsMdfQdgY","City Hall — Piața Unirii",[["Piața Unirii, Planetarium Cafe","WC3CkcTYCYY"]],""],
+  ["Timișoara","Europe/Bucharest",null,"",[],""],
+  ["Iași","Europe/Bucharest","htn22VODe8c","USV — city square",[],""],
+  ["Brașov","Europe/Bucharest","HmBsPGMdxwY","See Transylvania — Piața Sfatului",[["City panorama","xxDwVG0TvJ0"],
+  ["Săcele panorama","EbckOT0HIQk"]],""]]],
+  ["Serbia",[["Belgrade","Europe/Belgrade","NfQ0aDgnqIE","Beograd.com — Terazije Square",[],""],
+  ["Novi Sad","Europe/Belgrade",null,"",[],""],
+  ["Niš","Europe/Belgrade",null,"",[],""],
+  ["Kragujevac","Europe/Belgrade",null,"",[],""],
+  ["Subotica","Europe/Belgrade",null,"",[],""]]],
+  ["Slovenia",[["Ljubljana","Europe/Ljubljana",null,"",[],""],
+  ["Maribor","Europe/Ljubljana",null,"",[],""],
+  ["Kranj","Europe/Ljubljana",null,"",[],""],
+  ["Koper","Europe/Ljubljana",null,"",[],""],
+  ["Celje","Europe/Ljubljana",null,"",[],""]]],
+  ["Taiwan",[["Taipei","Asia/Taipei","z_fY1pj1VBw","Taipei Travel — Xiangshan & Taipei 101",[["Dadaocheng Wharf","Ndo_8RuefH4"],
+  ["Jiantanshan","34h_Cy_n0Ok"]],""],
+  ["New Taipei","Asia/Taipei","xwAWSh35uuw","Tamsui Fisherman's Wharf",[["Jiufen","XSD5ptYisw8"],
+  ["Bitan","XN7QB3EmS2E"]],""],
+  ["Taichung","Asia/Taipei","lhXXhDyjFtI","Wang Gao Liao city view",[["Gaomei Wetland","fjhg3gAnMFg"]],""],
+  ["Kaohsiung","Asia/Taipei","C03Itx8iSC0","Shoushan Lovers' Viewing Platform",[["Lotus Pond","BnPoNatG-HE"],
+  ["Cijin Beach","ka7FV0sCvxQ"]],""],
+  ["Tainan","Asia/Taipei","S4AD-y60NMM","Tainan Station junction (multi-view)",[["Yongkang weather cam","dt0d69ATWB8"]],"Plays background music."]]],
+  ["United Kingdom",[["London","Europe/London","zMCea32gpmg","EarthCam — Abbey Road crossing",[["London Bridge & Thames","AoWlXqIXNZ8"],
+  ["Walworth Road","YUP57y2iye8"]],""],
+  ["Manchester","Europe/London","rMoRjUjYJYQ","Manchester UK Webcams — city centre",[["Manchester Airport","VMRH1F7kENQ"]],""],
+  ["Birmingham","Europe/London",null,"",[],""],
+  ["Edinburgh","Europe/London","d2Ii5ybhbQY","Arthur's Seat & Salisbury Crags",[],""],
+  ["Glasgow","Europe/London","xat9j1vbSt4","Glasgow Airport — runway 23 approach",[],"Airport view, not the city centre."]]]],"amber":[["Belgium",[["Brussels","Europe/Brussels",null,"",[],""],
+  ["Antwerp","Europe/Brussels",null,"",[["Peregrine nest (province)","I5ubj-S6ud8"]],"Only a falcon nest cam streams from Antwerp."],
+  ["Ghent","Europe/Brussels",null,"",[["Peregrine nest, outside","agmAdlmdEpc"]],"Only a falcon nest cam streams from Ghent."],
+  ["Liège","Europe/Brussels",null,"",[],""],
+  ["Bruges","Europe/Brussels",null,"",[],"The Bruges beach cam moved to a stream that blocks embedding."]]],
+  ["Bulgaria",[["Sofia","Europe/Sofia","NTsuWrIwn74","Sofia, Boyana & Cherni Vrah",[],""],
+  ["Plovdiv","Europe/Sofia",null,"",[],""],
+  ["Varna","Europe/Sofia",null,"",[],""],
+  ["Burgas","Europe/Sofia",null,"",[],""],
+  ["Ruse","Europe/Sofia",null,"",[],""]]],
+  ["Colombia",[["Bogotá","America/Bogota",null,"",[],""],
+  ["Medellín","America/Bogota","IIXNGS5itlM","Medayo 360 — valley panorama",[],""],
+  ["Cali","America/Bogota",null,"",[],""],
+  ["Barranquilla","America/Bogota",null,"",[],""],
+  ["Cartagena","America/Bogota",null,"",[],""]]],
+  ["Costa Rica",[["San José","America/Costa_Rica","irZN3wtk2tY","San José city view",[],""],
+  ["Alajuela","America/Costa_Rica",null,"",[],""],
+  ["Heredia","America/Costa_Rica",null,"",[],""],
+  ["Cartago","America/Costa_Rica",null,"",[],""],
+  ["Liberia","America/Costa_Rica",null,"",[],""]]],
+  ["Croatia",[["Zagreb","Europe/Zagreb",null,"",[],""],
+  ["Split","Europe/Zagreb","Nc_Np8r8OTI","Hotel Marvie — sea view",[],""],
+  ["Rijeka","Europe/Zagreb",null,"",[],""],
+  ["Osijek","Europe/Zagreb",null,"",[],""],
+  ["Dubrovnik","Europe/Zagreb",null,"",[],""]]],
+  ["Cyprus",[["Nicosia","Asia/Nicosia",null,"",[],""],
+  ["Limassol","Asia/Nicosia",null,"",[],""],
+  ["Larnaca","Asia/Nicosia",null,"",[],""],
+  ["Paphos","Asia/Nicosia","kOzNBWZlfHk","Elysium Resort & Spa",[],""],
+  ["Ayia Napa","Asia/Nicosia",null,"",[],""]]],
+  ["Czechia",[["Prague","Europe/Prague","3C8W4Rlgiog","ITS — Prague centre panorama",[["Dvorecký bridge","yQe334ro-w0"],
+  ["Vršovice","9J8gCBtUDV4"],
+  ["Main station","tmlE1ct0cYk"]],""],
+  ["Brno","Europe/Prague","UkoqCxne5Y8","Zelný trh square",[["Observatory, south","XEKZCn4gCIU"]],""],
+  ["Ostrava","Europe/Prague",null,"",[],""],
+  ["Plzeň","Europe/Prague",null,"",[],""],
+  ["Liberec","Europe/Prague",null,"",[],""]]],
+  ["Denmark",[["Copenhagen","Europe/Copenhagen",null,"",[],""],
+  ["Aarhus","Europe/Copenhagen",null,"",[],""],
+  ["Odense","Europe/Copenhagen",null,"",[],""],
+  ["Aalborg","Europe/Copenhagen",null,"",[],""],
+  ["Esbjerg","Europe/Copenhagen",null,"",[],""]]],
+  ["Estonia",[["Tallinn","Europe/Tallinn","VhVgZi2lGv0","Digital.Tallinn CityCam",[["TimecaPSule","jA6QRu26Ezg"]],""],
+  ["Tartu","Europe/Tallinn",null,"",[],""],
+  ["Narva","Europe/Tallinn",null,"",[],""],
+  ["Pärnu","Europe/Tallinn",null,"",[],""],
+  ["Kohtla-Järve","Europe/Tallinn",null,"",[],""]]],
+  ["Finland",[["Helsinki","Europe/Helsinki","CvOB-Is_yYU","Port of Helsinki — South Harbour",[["West Harbour south","6hPWq2IG08M"]],""],
+  ["Espoo","Europe/Helsinki",null,"",[],""],
+  ["Tampere","Europe/Helsinki","s2ZNpFPJKr8","Railcam Tampere",[],""],
+  ["Turku","Europe/Helsinki",null,"",[],""],
+  ["Oulu","Europe/Helsinki","IEVyrkt9qeQ","Aurora cam — Oulu sky",[],"A sky camera for the northern lights."]]],
+  ["Germany",[["Berlin","Europe/Berlin","8djINznvJDs","Frankfurter Tor & Karl-Marx-Allee",[["Olympiastadion from Corbusierhaus","61b3Jty73Zo"]],""],
+  ["Hamburg","Europe/Berlin","5Gc4DXp8GJc","Harbour at the Landungsbrücken",[["Cruise Center Altona","GF1DYvxDq44"],
+  ["MPC harbour view","P1A1b3R3Se4"]],""],
+  ["Munich","Europe/Berlin","KxWuwC7R5kY","Berg am Laim — Michaelianger",[],""],
+  ["Cologne","Europe/Berlin",null,"",[],""],
+  ["Frankfurt","Europe/Berlin","boJCx2dXCko","Frankfurt skyline",[],""]]],
+  ["Hong Kong",[["Central","Asia/Hong_Kong",null,"",[],""],
+  ["Tsim Sha Tsui","Asia/Hong_Kong","Fwr8lBTaBtE","Harbour view (Brainrolling)",[],"Plays background music."],
+  ["Causeway Bay","Asia/Hong_Kong","WkcmApaOvWc","Harbour & typhoon shelter",[],"Plays background music."],
+  ["Mong Kok","Asia/Hong_Kong","cmGz913hKFI","HK Weather — Mong Kok skyline",[],"Plays background music."],
+  ["Victoria Peak","Asia/Hong_Kong",null,"",[],""]]],
+  ["Iceland",[["Reykjavík","Atlantic/Reykjavik","WuBmLBuvKYA","mbl.is — view from Perlan",[["Seafront","tYgGEC-ESTw"],
+  ["Aurora cam","exshoGpNXZk"]],""],
+  ["Kópavogur","Atlantic/Reykjavik",null,"",[],""],
+  ["Hafnarfjörður","Atlantic/Reykjavik",null,"",[],""],
+  ["Akureyri","Atlantic/Reykjavik",null,"",[],""],
+  ["Reykjanesbær","Atlantic/Reykjavik",null,"",[],""]]],
+  ["Ireland",[["Dublin","Europe/Dublin","3nyPER2kzqk","EarthCam — Temple Bar",[["Dublin Bay & port","oxx7MqjhOpw"],
+  ["Collins Avenue","2UYUFoxWWIc"]],""],
+  ["Cork","Europe/Dublin",null,"",[],""],
+  ["Galway","Europe/Dublin",null,"",[],""],
+  ["Limerick","Europe/Dublin",null,"",[],""],
+  ["Waterford","Europe/Dublin",null,"",[],""]]],
+  ["Israel",[["Jerusalem","Asia/Jerusalem","77akujLn4k8","EarthCam — Western Wall",[["Temple archaeological park","zp6LNSoq000"]],""],
+  ["Tel Aviv","Asia/Jerusalem",null,"",[],""],
+  ["Haifa","Asia/Jerusalem",null,"",[],""],
+  ["Be'er Sheva","Asia/Jerusalem",null,"",[],""],
+  ["Eilat","Asia/Jerusalem","7t21fq-hh-4","Eilat coral reef (underwater)",[],""]]],
+  ["Latvia",[["Riga","Europe/Riga",null,"",[["Eagle-owl nest, Riga forest","bbgoN8Hoigg"]],"Only a wildlife nest cam streams from Riga."],
+  ["Daugavpils","Europe/Riga",null,"",[],""],
+  ["Liepāja","Europe/Riga",null,"",[],""],
+  ["Jelgava","Europe/Riga",null,"",[],""],
+  ["Jūrmala","Europe/Riga",null,"",[],""]]],
+  ["Lithuania",[["Vilnius","Europe/Vilnius","wX-hOzlfv5o","National Stadium construction site",[],""],
+  ["Kaunas","Europe/Vilnius","5YzYAhS56Zc","Kaunas live — castle & river",[],""],
+  ["Klaipėda","Europe/Vilnius",null,"",[],""],
+  ["Šiauliai","Europe/Vilnius",null,"",[],""],
+  ["Panevėžys","Europe/Vilnius",null,"",[],""]]],
+  ["New Zealand",[["Auckland","Pacific/Auckland","PaLDpyFxpXE","Harbour, skyline & Sky Tower",[["Viaduct Harbour","nLCMw_Fh0u0"],
+  ["Sky Tower view","Ql7graq0I9M"]],""],
+  ["Wellington","Pacific/Auckland","F-SlZ8hRfAk","Wellington Harbour",[["Waterfront","PX7cFTcszvc"],
+  ["Airport","_MeLYJ24aYE"]],""],
+  ["Christchurch","Pacific/Auckland",null,"",[],""],
+  ["Hamilton","Pacific/Auckland",null,"",[],""],
+  ["Tauranga","Pacific/Auckland",null,"",[],""]]],
+  ["Norway",[["Oslo","Europe/Oslo","faKBmRq0lYg","Norway Live — Oslo",[["Oslo Skimore","uUirqfUMK94"]],""],
+  ["Bergen","Europe/Oslo",null,"",[],""],
+  ["Trondheim","Europe/Oslo","cQUw882F6aE","Harbour & cruise quay",[],""],
+  ["Stavanger","Europe/Oslo",null,"",[],""],
+  ["Tromsø","Europe/Oslo","jpCcV1-Sfnw","Norway Live — Tromsø",[["Vervet, south view","3y7_fkAzzps"],
+  ["Harbour, city centre","zEFbX2Yo0ks"]],""]]],
+  ["Peru",[["Lima","America/Lima","YVgnbdgwtl0","Miraflores",[],""],
+  ["Arequipa","America/Lima",null,"",[],""],
+  ["Trujillo","America/Lima",null,"",[],""],
+  ["Chiclayo","America/Lima",null,"",[],""],
+  ["Cusco","America/Lima",null,"",[],""]]],
+  ["Portugal",[["Lisbon","Europe/Lisbon",null,"",[],"The only Lisbon stream was a one-day airport broadcast that has ended."],
+  ["Porto","Europe/Lisbon",null,"",[],"The Porto cam on YouTube replays footage from 2024, so it was left out."],
+  ["Braga","Europe/Lisbon",null,"",[],""],
+  ["Coimbra","Europe/Lisbon",null,"",[],""],
+  ["Funchal","Atlantic/Madeira","-p1Xnt9n0yg","Madeira-Web — Funchal Marina",[["Ritz, Avenida Arriaga","afyrMxe0qjg"],
+  ["Pontinha","QZeuP3PjPDw"]],""]]],
+  ["Slovakia",[["Bratislava","Europe/Bratislava","PZMvWDB6O0o","eMeteo — panorama & castle",[["Bratislava Castle","Kycpb3_xCeo"]],""],
+  ["Košice","Europe/Bratislava",null,"",[],""],
+  ["Prešov","Europe/Bratislava",null,"",[],""],
+  ["Žilina","Europe/Bratislava",null,"",[],""],
+  ["Banská Bystrica","Europe/Bratislava",null,"",[],""]]],
+  ["Sweden",[["Stockholm","Europe/Stockholm","agY6ZaM1G_o","MEDview — DN-Skrapan rooftop",[],""],
+  ["Gothenburg","Europe/Stockholm","AqkYfZl4vkA","MEDview — Liseberg",[],""],
+  ["Malmö","Europe/Stockholm",null,"",[],""],
+  ["Uppsala","Europe/Stockholm",null,"",[],""],
+  ["Västerås","Europe/Stockholm",null,"",[],""]]],
+  ["Uruguay",[["Montevideo","America/Montevideo",null,"",[],""],
+  ["Salto","America/Montevideo",null,"",[],""],
+  ["Paysandú","America/Montevideo",null,"",[],""],
+  ["Las Piedras","America/Montevideo",null,"",[],""],
+  ["Punta del Este","America/Montevideo",null,"",[],""]]]]};
+
+DEFAULTS.forEach(d=>{ d.tab="wall"; });
+const BETA_TILES=[];
+["green","amber"].forEach(tab=>BETA[tab].forEach(([country,cities])=>cities.forEach(([city,tz,yt,label,alts,note])=>{
+  BETA_TILES.push({
+    id:tab+"-"+slug(country)+"-"+slug(city), tab, country, city, tz,
+    ytId:yt, source:yt?label:"No live cam found on YouTube",
+    verified:yt?"2026-09-24":null,
+    search:city+" "+country+" live cam",
+    alts:alts.map(([l,id])=>({label:l, ytId:id})),
+    note:note||(yt?"":"No embeddable live YouTube cam for "+city+" turned up on 24 Sep 2026. Paste one here if you find it.")
+  });
+})));
+const ALL=DEFAULTS.concat(BETA_TILES);
+function slug(s){ return s.normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,""); }
+
+/* v2 stores a tile's feed only when you chose it (custom:true), so updated defaults reach
+   every other tile. v1 stored every tile's feed, including empty ones. */
+const KEY = "worldwall.v2";
+const OLD_KEY = "worldwall.v1";
+const V1_DEFAULT_IDS = ["dfVK7ld38Ys","3LXQWU67Ufk","1-iS7LArMPA","vOLCjL4kv-w","PL2NOmND0rLTvBJ5J3O2HIrJmM4Z7tnCiC","ZKRLgQtKTH4"];
+let state = load();
+
+function load(){
+  try{
+    let saved = JSON.parse(localStorage.getItem(KEY)||"null");
+    if(!saved) saved = migrateV1();
+    if(!saved) return clone(ALL);
+    return ALL.map(d=>Object.assign(clone(d), saved[d.id]||{}));
+  }catch(e){
+    return clone(ALL);
+  }
+}
+/* Keep only feeds pasted by hand in v1, not the old defaults and not empty slots */
+function migrateV1(){
+  const old = JSON.parse(localStorage.getItem(OLD_KEY)||"null");
+  if(!old) return null;
+  const out={};
+  Object.keys(old).forEach(id=>{
+    const o=old[id], feed=o.ytId||o.listId;
+    if(feed && !V1_DEFAULT_IDS.includes(feed))
+      out[id]={ytId:o.ytId||null,listId:o.listId||null,source:o.source,verified:o.verified,status:o.status,custom:true};
+  });
+  localStorage.removeItem(OLD_KEY);
+  return out;
+}
+function save(){
+  try{
+    const out={};
+    state.forEach(t=>{
+      const d=ALL.find(x=>x.id===t.id);
+      const o={};
+      if(t.status) o.status=t.status;
+      if(t.verified!==d.verified) o.verified=t.verified;
+      if(t.custom) Object.assign(o,{ytId:t.ytId||null,listId:t.listId||null,source:t.source,custom:true});
+      if(Object.keys(o).length) out[t.id]=o;
+    });
+    localStorage.setItem(KEY, JSON.stringify(out));
+  }catch(e){ /* private mode or storage full — the wall still works this session */ }
+}
+function clone(o){ return JSON.parse(JSON.stringify(o)); }
+
+/* ---------- parse whatever gets pasted ---------- */
+function parseInput(raw){
+  const s=(raw||"").trim();
+  if(!s) return null;
+  const list = s.match(/[?&]list=([A-Za-z0-9_-]{12,})/);
+  if(list) return {listId:list[1], ytId:null};
+  const pats=[
+    /[?&]v=([A-Za-z0-9_-]{11})/,
+    /youtu\.be\/([A-Za-z0-9_-]{11})/,
+    /\/live\/([A-Za-z0-9_-]{11})/,
+    /\/embed\/([A-Za-z0-9_-]{11})/
+  ];
+  for(const p of pats){ const m=s.match(p); if(m) return {ytId:m[1], listId:null}; }
+  if(/^PL[A-Za-z0-9_-]{10,}$/.test(s)) return {listId:s, ytId:null};
+  if(/^[A-Za-z0-9_-]{11}$/.test(s)) return {ytId:s, listId:null};
+  return null;
+}
+function embedUrl(t){
+  if(t.listId) return "https://www.youtube.com/embed/videoseries?list="+t.listId+"&autoplay=1&mute=1&playsinline=1";
+  if(t.ytId)   return "https://www.youtube.com/embed/"+t.ytId+"?autoplay=1&mute=1&playsinline=1";
+  return null;
+}
+function watchUrl(t){
+  if(t.listId) return "https://www.youtube.com/playlist?list="+t.listId;
+  if(t.ytId)   return "https://www.youtube.com/watch?v="+t.ytId;
+  return "https://www.youtube.com/results?search_query="+encodeURIComponent(t.search+" live");
+}
+
+/* ---------- build ---------- */
+const wall=document.getElementById("wall");
+
+const TABS=["wall","green","amber"];
+let tab=pickTab();
+
+function pickTab(){
+  const h=location.hash.slice(1);
+  if(TABS.includes(h)) return h;
+  try{ const s=localStorage.getItem("worldwall.tab"); if(TABS.includes(s)) return s; }catch(e){}
+  return "wall";
+}
+function setTab(t){
+  if(t===tab) return;
+  tab=t;
+  try{ localStorage.setItem("worldwall.tab",t); }catch(e){}
+  history.replaceState(null,"",t==="wall"?location.pathname:"#"+t);
+  render();
+  window.scrollTo(0,0);
+}
+document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",()=>setTab(b.dataset.tab)));
+window.addEventListener("hashchange",()=>setTab(pickTab()));
+
+/* Switching tabs rebuilds the wall, so streams in the tab you leave stop */
+function render(){
+  wall.innerHTML="";
+  document.body.dataset.tab=tab;
+  document.querySelectorAll(".tabs button").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.tab===tab)));
+  let country=null;
+  state.filter(t=>t.tab===tab).forEach(t=>{
+    if(tab!=="wall" && t.country!==country){
+      country=t.country;
+      const inCountry=state.filter(x=>x.tab===tab&&x.country===country);
+      const h=document.createElement("div");
+      h.className="country";
+      h.innerHTML='<h2>'+esc(country)+'</h2><span class="n">'+inCountry.filter(x=>embedUrl(x)).length+' of '+inCountry.length+' cities with a live cam</span>';
+      wall.appendChild(h);
+    }
+    wall.appendChild(tile(t));
+  });
+  TABS.forEach(k=>{
+    const ts=state.filter(t=>t.tab===k);
+    document.getElementById("n-"+k).textContent=ts.filter(t=>embedUrl(t)).length+"/"+ts.length;
+  });
+  tick();
+  updateCount();
+}
+
+function tile(t){
+  const el=document.createElement("section");
+  el.className="tile"+(t.status==="dead"?" dead":"")+(embedUrl(t)?"":" empty");
+  el.dataset.id=t.id;
+
+  const frame=document.createElement("div");
+  frame.className="frame";
+
+  const fs=document.createElement("div");
+  fs.className="fsclock";
+  fs.innerHTML='<b>'+esc(t.city)+'</b><span class="t" data-clock="'+t.tz+'"></span><span class="d" data-date="'+t.tz+'"></span>';
+  frame.appendChild(fs);
+
+  const idle=document.createElement("div");
+  idle.className="idle";
+  const hasSrc=!!embedUrl(t);
+  idle.innerHTML=
+    '<div class="city">'+esc(t.city)+'</div>'+
+    '<div class="hint">'+(hasSrc?esc(t.source):(t.alts&&t.alts.length?"No city cam. Alternates are in Edit":"No feed set — open the search and paste one in"))+'</div>';
+  const playBtn=document.createElement("button");
+  playBtn.textContent=hasSrc?"Play":"Find a feed";
+  playBtn.addEventListener("click",()=>{ hasSrc?start(el,t):openEdit(el); });
+  idle.appendChild(playBtn);
+  frame.appendChild(idle);
+  el.appendChild(frame);
+
+  const meta=document.createElement("div");
+  meta.className="meta";
+  meta.innerHTML=
+    '<span class="dot '+(t.status==="ok"?"ok":t.status==="dead"?"no":"")+'"></span>'+
+    '<span class="name"><span class="c">'+esc(t.city)+'</span><span class="s">'+esc(t.source)+'</span></span>'+
+    '<span class="clock"><span class="t" data-clock="'+t.tz+'"></span><span class="d" data-date="'+t.tz+'"></span></span>';
+  const acts=document.createElement("div");
+  acts.className="acts";
+  const expand=document.createElement("button");
+  expand.textContent="Full";
+  expand.title="Fullscreen";
+  expand.addEventListener("click",()=>{
+    if(!el.querySelector("iframe")) start(el,t);
+    (el.requestFullscreen?el.requestFullscreen():el.webkitRequestFullscreen&&el.webkitRequestFullscreen());
+  });
+  const gear=document.createElement("button");
+  gear.textContent="Edit";
+  gear.addEventListener("click",()=>openEdit(el));
+  acts.appendChild(expand); acts.appendChild(gear);
+  meta.appendChild(acts);
+  el.appendChild(meta);
+
+  el.appendChild(editPanel(el,t));
+  return el;
+}
+
+function editPanel(el,t){
+  const box=document.createElement("div");
+  box.className="edit";
+
+  const row=document.createElement("div");
+  row.className="row";
+  const input=document.createElement("input");
+  input.type="text";
+  input.placeholder="Paste a YouTube URL, video id, or playlist id";
+  const apply=document.createElement("button");
+  apply.className="primary";
+  apply.textContent="Replace feed";
+  apply.addEventListener("click",()=>{
+    const parsed=parseInput(input.value);
+    if(!parsed){ input.value=""; input.placeholder="That wasn't a YouTube link or id — try again"; return; }
+    Object.assign(t,parsed);
+    t.source=input.value.trim().slice(0,90);
+    t.custom=true;
+    t.status=null; t.verified=today();
+    save(); replaceTile(el,t);
+  });
+  row.appendChild(input); row.appendChild(apply);
+  box.appendChild(row);
+
+  if(t.alts && t.alts.length){
+    const alts=document.createElement("div");
+    alts.className="alts";
+    alts.innerHTML='<span>Alternates:</span>';
+    t.alts.forEach(a=>{
+      const b=document.createElement("button");
+      b.textContent=a.label;
+      b.addEventListener("click",()=>{
+        t.ytId=a.ytId; t.listId=null; t.source=a.label; t.custom=true;
+        t.status=null; t.verified=today(); save(); replaceTile(el,t);
+      });
+      alts.appendChild(b);
+    });
+    box.appendChild(alts);
+  }
+
+  const row2=document.createElement("div");
+  row2.className="row";
+  const ok=document.createElement("button");
+  ok.textContent="Mark working";
+  ok.addEventListener("click",()=>{ t.status="ok"; t.verified=today(); save(); showStatus(el,t); });
+  const no=document.createElement("button");
+  no.textContent="Mark dead";
+  no.addEventListener("click",()=>{ t.status="dead"; save(); showStatus(el,t); });
+  const out=document.createElement("button");
+  out.className="ghost";
+  out.textContent=embedUrl(t)?"Open on YouTube":"Search YouTube";
+  out.addEventListener("click",()=>window.open(watchUrl(t),"_blank","noopener"));
+  row2.appendChild(ok); row2.appendChild(no); row2.appendChild(out);
+  box.appendChild(row2);
+
+  const v=document.createElement("div");
+  v.className="verified";
+  v.textContent = t.verified ? ("last confirmed "+t.verified) : "never confirmed";
+  box.appendChild(v);
+
+  if(t.note){
+    const n=document.createElement("div");
+    n.className="note";
+    n.textContent=t.note;
+    box.appendChild(n);
+  }
+  return box;
+}
+
+/* Rebuild one tile after its feed changes, leaving the other streams playing */
+function replaceTile(el,t){
+  el.replaceWith(tile(t));
+  tick();
+  updateCount();
+}
+/* Status changes update in place so this tile's own stream keeps playing too */
+function showStatus(el,t){
+  el.classList.toggle("dead",t.status==="dead");
+  el.querySelector(".dot").className="dot "+(t.status==="ok"?"ok":t.status==="dead"?"no":"");
+  el.querySelector(".verified").textContent=t.verified?("last confirmed "+t.verified):"never confirmed";
+}
+
+function openEdit(el){
+  const p=el.querySelector(".edit");
+  p.classList.toggle("open");
+  const i=p.querySelector("input");
+  if(p.classList.contains("open") && i) i.focus();
+}
+
+function start(el,t){
+  const url=embedUrl(t);
+  if(!url) return;
+  const frame=el.querySelector(".frame");
+  if(frame.querySelector("iframe")) return;
+  const f=document.createElement("iframe");
+  f.src=url;
+  f.allow="autoplay; encrypted-media; picture-in-picture; fullscreen";
+  f.setAttribute("allowfullscreen","");
+  f.referrerPolicy="strict-origin-when-cross-origin"; // YouTube needs the referrer or it shows Error 153
+  f.title=t.city+" live";
+  frame.appendChild(f);
+  const idle=frame.querySelector(".idle");
+  if(idle) idle.remove();
+  updateCount();
+}
+function stop(el){
+  const f=el.querySelector("iframe");
+  if(f) f.remove();
+}
+
+/* ---------- clocks ---------- */
+function tick(){
+  const now=new Date();
+  document.getElementById("myTime").textContent=
+    now.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false});
+  document.getElementById("myDate").textContent=
+    now.toLocaleDateString([], {weekday:"short",day:"numeric",month:"short",year:"numeric"});
+
+  document.querySelectorAll("[data-clock]").forEach(n=>{
+    n.textContent=fmt(now,n.dataset.clock,{hour:"2-digit",minute:"2-digit",hour12:false});
+  });
+  document.querySelectorAll("[data-date]").forEach(n=>{
+    n.textContent=fmt(now,n.dataset.date,{weekday:"short",day:"numeric",month:"short"});
+  });
+}
+function fmt(d,tz,opts){
+  try{ return d.toLocaleString([], Object.assign({timeZone:tz},opts)); }
+  catch(e){ return "—"; }
+}
+
+/* ---------- misc ---------- */
+function updateCount(){
+  const live=document.querySelectorAll(".tile iframe").length;
+  const here=state.filter(t=>t.tab===tab);
+  const set=here.filter(t=>embedUrl(t)).length;
+  document.getElementById("count").textContent=live+" playing · "+set+"/"+here.length+" tiles have a feed";
+}
+function today(){ return new Date().toISOString().slice(0,10); }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+
+document.getElementById("loadAll").addEventListener("click",()=>{
+  document.querySelectorAll(".tile").forEach(el=>{
+    const t=state.find(x=>x.id===el.dataset.id);
+    if(t) start(el,t);
+  });
+});
+document.getElementById("stopAll").addEventListener("click",()=>{
+  document.querySelectorAll(".tile").forEach(stop);
+  render();
+});
+document.getElementById("reset").addEventListener("click",()=>{
+  try{ localStorage.removeItem(KEY); localStorage.removeItem(OLD_KEY); }catch(e){}
+  state=clone(ALL);
+  render();
+});
+
+/* ---------- protocol check ---------- */
+(function(){
+  const a=document.getElementById("alert");
+  if(location.protocol==="file:"){
+    a.className="alert show";
+    a.innerHTML='<b>This page is open from your hard drive, not a server.</b> '+
+      'YouTube reports the embedding page has no valid origin and refuses every stream '+
+      '(the "Error 153" frames). Close this tab and double-click <code>world-wall.bat</code> '+
+      'in the same folder. It starts a local server and opens '+
+      '<code>http://localhost:8000/world-wall.html</code>. Same file, working embeds.';
+  }else if(location.protocol==="http:"&&location.hostname!=="localhost"&&location.hostname!=="127.0.0.1"){
+    a.className="alert show";
+    a.textContent="Served over plain http. If streams refuse to load, try https or localhost.";
+  }
+})();
+
+render();
+setInterval(tick,1000);
+</script>
+</body>
+</html>
