@@ -305,7 +305,7 @@
 <main class="wall" id="wall"></main>
 
 <footer>
-  <p>Open this page through a local server, not by double-clicking it. Double-click <code>world-wall.bat</code> in this folder, which starts the server and opens the page. To do it by hand, run <code>py -m http.server 8000 --bind 127.0.0.1</code> in this folder, then visit <code>http://localhost:8000/world-wall.html</code>. YouTube refuses embeds on a <code>file://</code> page.</p>
+  <p>Live at <a href="https://anto444.github.io/Clock/world-wall.html">anto444.github.io/Clock/world-wall.html</a>. YouTube refuses embeds on a <code>file://</code> page, so open it from that link rather than a downloaded copy.</p>
   <p>Every default feed was confirmed playing through the embed player on 24 Sep 2026. Live cams move, so if one goes dark, open the tile's Edit panel, try an alternate, or paste a new YouTube link.</p>
 </footer>
 
@@ -1033,9 +1033,9 @@ document.getElementById("reset").addEventListener("click",()=>{
     a.className="alert show";
     a.innerHTML='<b>This page is open from your hard drive, not a server.</b> '+
       'YouTube reports the embedding page has no valid origin and refuses every stream '+
-      '(the "Error 153" frames). Close this tab and double-click <code>world-wall.bat</code> '+
-      'in the same folder. It starts a local server and opens '+
-      '<code>http://localhost:8000/world-wall.html</code>. Same file, working embeds.';
+      '(the "Error 153" frames). Open it from '+
+      '<a href="https://anto444.github.io/Clock/world-wall.html">anto444.github.io/Clock/world-wall.html</a> '+
+      'instead. Same page, working embeds.';
   }else if(location.protocol==="http:"&&location.hostname!=="localhost"&&location.hostname!=="127.0.0.1"){
     a.className="alert show";
     a.textContent="Served over plain http. If streams refuse to load, try https or localhost.";
