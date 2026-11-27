@@ -38,13 +38,16 @@ nav button[aria-selected=true]{background:var(--gold);color:var(--gold-ink);bord
 .shield b{font-size:34px;color:var(--gold);display:block;line-height:1}
 .shield .vs{color:var(--muted);font-size:13px}
 /* podium */
-.podium{display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:8px;align-items:end;margin:6px 0 4px}
-.pod{background:var(--card2);border:1px solid var(--line);border-radius:14px 14px 6px 6px;text-align:center;padding:12px 6px;overflow:hidden}
-.pod .medal{font-size:26px}
-.pod .nm{font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pod .pt{font-size:26px;font-weight:800;color:var(--gold)}
-.pod.p1{padding-top:22px;border-color:var(--gold);background:linear-gradient(180deg,#2a3a1f,var(--card2))}
-.pod.p2{padding-top:14px}
+.podium{margin:6px 0 4px}
+.pod-sub{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:8px;margin-top:8px}
+.pod{background:var(--card2);border:1px solid var(--line);border-radius:14px;text-align:center;padding:12px 8px}
+.pod .medal{font-size:26px;line-height:1}
+.pod .pt{font-size:24px;font-weight:800;color:var(--gold);margin:2px 0 6px}
+.pod .pt small{font-size:13px;color:var(--muted);font-weight:600}
+.names{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+.names span{font-weight:700;background:rgba(255,255,255,.06);border-radius:8px;padding:3px 9px}
+.pod.p1{border-color:var(--gold);background:linear-gradient(180deg,#2a3a1f,var(--card2));padding:16px 10px}
+.pod.p1 .medal{font-size:34px}.pod.p1 .pt{font-size:30px}.pod.p1 .names span{font-size:17px}
 /* table */
 .lb{width:100%;border-collapse:collapse}
 .lb td{padding:10px 4px;border-bottom:1px solid var(--line);vertical-align:middle}
@@ -183,8 +186,10 @@ function renderBoard(){
   $('liveNow').innerHTML=lm.map(m=>`<div class="card livecard"><div class="row between"><span class="tag red">LIVE</span><small>${esc(m.clock||'')}</small></div><div class="teams"><div class="tm">${esc(m.home)}</div><div class="sc">${m.home_score??0} – ${m.away_score??0}</div><div class="tm r">${esc(m.away)}</div></div><small>Leaderboard below shows where everyone lands if it ends like this.</small></div>`).join('');
   const live=M.some(m=>liveOutcome(m)!=null),done=M.filter(m=>m.result!=null).length;
   $('status').textContent=`${done}/6 results${live?' · live':''}`;
-  const top=rows.filter(r=>!r.e.excluded).slice(0,3);
-  $('podium').innerHTML=done||live?`<div class="podium">${[1,0,2].map(j=>{const r=top[j];if(!r)return '<div></div>';return `<div class="pod p${j+1}"><div class="medal">${['🥇','🥈','🥉'][j]}</div><div class="nm">${esc(r.e.name)}</div><div class="pt">${r.pts}${r.live?`<small> +${r.live}</small>`:''}</div></div>`}).join('')}</div>`:'';
+  // podium tiers: everyone on the top three score levels (ties share a tier)
+  const tiers=[];rows.filter(r=>!r.e.excluded).forEach(r=>{const k=r.pts+r.live,t=tiers.find(t=>t.k===k);if(t)t.rows.push(r);else if(tiers.length<3)tiers.push({k,rows:[r]})});
+  const tier=(t,j)=>t?`<div class="pod p${j+1}"><div class="medal">${['🥇','🥈','🥉'][j]}</div><div class="pt">${t.k}<small> pt${t.k===1?'':'s'}</small></div><div class="names">${t.rows.map(r=>`<span>${esc(r.e.name)}</span>`).join('')}</div></div>`:'';
+  $('podium').innerHTML=(done||live)&&tiers.length?`<div class="podium">${tier(tiers[0],0)}<div class="pod-sub">${tier(tiers[1],1)}${tier(tiers[2],2)}</div></div>`:'';
   const mine=myIds();
   $('lb').innerHTML=rows.length?rows.map(r=>`<tr class="${mine.includes(r.e.id)?'me':''} ${r.e.excluded?'out':''}"><td class="rank">${r.rank}${r.mv||''}</td><td><span class="nm">${esc(r.e.name)}</span>${mine.includes(r.e.id)?'<span class="tag">YOU</span>':''}${r.e.excluded?'<span class="tag grey">not counted</span>':''}<div class="chips">${M.map((m,i)=>chip(r.e,m,i,false)).join('')}</div></td><td class="pts"><b>${r.pts}</b>${r.live?` <span class="tag red">+${r.live} live</span>`:''}<br><small>max ${r.max}</small></td></tr>`).join(''):'<tr><td class="muted">No entries yet.</td></tr>';
 }
