@@ -100,7 +100,6 @@ footer a{color:var(--muted)}
 <nav role="tablist">
   <button data-tab="board" aria-selected="true">Leaderboard</button>
   <button data-tab="matches" aria-selected="false">Matches</button>
-  <button data-tab="enter" aria-selected="false">Enter</button>
 </nav>
 
 <section id="board">
@@ -136,16 +135,26 @@ footer a{color:var(--muted)}
   </div>
 </section>
 
-<footer><span id="upd"></span> · <a href="#admin" id="adminLink">Anton</a></footer>
+<footer><span id="upd"></span></footer>
 </main>
 <div id="toast" hidden></div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 'use strict';
-const SB_URL='https://kqevyizpguofcnlgvktx.supabase.co';
-const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtxZXZ5aXpwZ3VvZmNubGd2a3R4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3OTI0MDksImV4cCI6MjExMTM2ODQwOX0.qDtbZaMsd4YUZcFjsWZzJ3uuD2ElBb9xwJWKPKM7NOI';
-const db=window.supabase.createClient(SB_URL,SB_KEY);
+// Final results frozen after the weekend: no database needed
+const SNAP={"matches":[{"idx":0,"home":"Italy","away":"Fiji","kickoff":"2026-11-27T16:40:00Z","pts":1,"is_final":false,"result":0,"home_score":23,"away_score":21,"status":"final"},{"idx":1,"home":"Ireland","away":"Australia","kickoff":"2026-11-27T20:10:00Z","pts":1,"is_final":false,"result":0,"home_score":38,"away_score":14,"status":"final"},{"idx":2,"home":"Wales","away":"Japan","kickoff":"2026-11-28T13:10:00Z","pts":1,"is_final":false,"result":0,"home_score":40,"away_score":10,"status":"final"},{"idx":3,"home":"England","away":"New Zealand","kickoff":"2026-11-28T16:40:00Z","pts":1,"is_final":false,"result":1,"home_score":8,"away_score":26,"status":"final"},{"idx":4,"home":"Scotland","away":"Argentina","kickoff":"2026-11-29T13:10:00Z","pts":1,"is_final":false,"result":1,"home_score":26,"away_score":34,"status":"final"},{"idx":5,"home":"France","away":"South Africa","kickoff":"2026-11-29T16:40:00Z","pts":2,"is_final":true,"result":0,"home_score":40,"away_score":34,"status":"final"}],
+ "entries":[{"id":"e1","name":"Anton","picks":[0,1,0,1,0,1],"created_at":"2026-11-27T11:02:05Z","excluded":false,"allow_late":true},
+  {"id":"e2","name":"Tesia","picks":[1,1,0,0,1,1],"created_at":"2026-11-27T12:46:21Z","excluded":false,"allow_late":true},
+  {"id":"e3","name":"Ashley","picks":[1,0,0,0,0,1],"created_at":"2026-11-27T13:11:00Z","excluded":false,"allow_late":true},
+  {"id":"e4","name":"Jason","picks":[0,0,0,1,0,1],"created_at":"2026-11-27T16:35:31Z","excluded":false,"allow_late":true},
+  {"id":"e5","name":"Dawie","picks":[0,0,0,1,0,1],"created_at":"2026-11-27T16:39:13Z","excluded":false,"allow_late":true},
+  {"id":"e6","name":"Mercs","picks":[0,0,0,1,1,1],"created_at":"2026-11-27T16:58:33Z","excluded":false,"allow_late":true},
+  {"id":"e7","name":"Shani","picks":[0,0,0,0,0,1],"created_at":"2026-11-27T16:59:41Z","excluded":false,"allow_late":true},
+  {"id":"e8","name":"Devan","picks":[1,0,0,1,0,1],"created_at":"2026-11-27T17:04:02Z","excluded":false,"allow_late":true},
+  {"id":"e9","name":"Jone","picks":[0,2,0,1,0,1],"created_at":"2026-11-27T17:15:53Z","excluded":false,"allow_late":true},
+  {"id":"e10","name":"Quewin","picks":[1,0,0,1,0,1],"created_at":"2026-11-27T17:32:34Z","excluded":false,"allow_late":true},
+  {"id":"e11","name":"Marlene","picks":[0,1,0,1,1,1],"created_at":"2026-11-27T17:58:07Z","excluded":false,"allow_late":true},
+  {"id":"e12","name":"Paul Roos","picks":[0,0,0,1,1,1],"created_at":"2026-11-27T18:24:34Z","excluded":false,"allow_late":true}]};
 const NORTH_FLAG='🌍',$=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
@@ -214,26 +223,15 @@ function renderEnter(){
 }
 
 function renderAll(){if(!M.length)return;renderBoard();renderMatches();if(!$('enter').hidden||!$('picks').innerHTML)renderEnter();if(pin&&!$('adminBody').hidden)renderAdmin();
-  const nx=M.find(m=>!started(m));$('next').textContent=nx?`Next: ${nx.home} v ${nx.away} · ${when(nx)}`:'All matches under way or finished';
-  $('upd').textContent='Updated '+new Date().toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'})}
+  const nx=M.find(m=>!started(m));$('next').textContent=nx?`Next: ${nx.home} v ${nx.away} · ${when(nx)}`:'Final results · 27–29 Nov 2026';
+  $('upd').textContent='Competition closed'}
 
-async function load(){
-  const [m,e]=await Promise.all([db.from('matches').select('*').order('idx'),db.from('entries').select('*').order('created_at')]);
-  if(m.error||e.error){setConn(false,'Offline, retrying');return}
-  M=m.data;E=e.data;setConn(true);renderAll()}
+function load(){M=SNAP.matches;E=SNAP.entries;setConn(false,'Final results');renderAll()}
 function setConn(on,t){$('conn').className='live-dot'+(on?' on':'');$('conn').lastElementChild.textContent=t||(on?'Live':'Offline')}
-
-// realtime
-let reloadT;const soon=()=>{clearTimeout(reloadT);reloadT=setTimeout(load,250)};
-db.channel('all').on('postgres_changes',{event:'*',schema:'public',table:'matches'},soon).on('postgres_changes',{event:'*',schema:'public',table:'entries'},soon)
-  .subscribe(s=>{if(s==='SUBSCRIBED')setConn(true);else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT')setConn(false,'Reconnecting…')});
-setInterval(load,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
 
 // tabs
 function show(tab){['board','matches','enter','admin'].forEach(t=>$(t).hidden=t!==tab);document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab));if(tab==='enter')renderEnter();if(tab==='admin'&&pin)unlock()}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{history.replaceState(null,'',' ');show(b.dataset.tab)});
-$('adminLink').onclick=e=>{e.preventDefault();history.replaceState(null,'','#admin');show('admin');scrollTo(0,0)};
-if(location.hash==='#admin')show('admin');
 
 // entering
 $('picks').onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;picks[+b.dataset.i]=+b.dataset.p;renderEnter()};
@@ -273,7 +271,6 @@ $('impGo').onclick=async()=>{const codes=[...$('imp').value.matchAll(/RUGBY26:\s
   $('impMsg').textContent=`${ok} imported · ${dup} already in · ${bad} unreadable`;load()};
 $('pinSet').onclick=async()=>{const np=$('newPin').value;await rpc('admin_set_pin',{p_old:pin,p_new:np});pin=np;try{sessionStorage.setItem('pin',pin)}catch(e){}$('newPin').value='';toast('PIN changed')};
 
-setInterval(()=>{if(M.length)renderBoard()},30000);
 load();
 </script>
 </body>
